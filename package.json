@@ -1,0 +1,1 @@
+{"dependencies":{"ws":"^8.18.0"},"description":"Room-based WebSocket relay for the Kawasaki Ninja H2R multiplayer game. No database, no public room list — rooms exist only by their code.","engines":{"node":">=18"},"license":"MIT","main":"server.js","name":"h2r-relay","scripts":{"start":"node server.js","test":"node test-local.mjs"},"version":"1.0.0"}
