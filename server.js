@@ -13,11 +13,15 @@
 //     {"type":"join","room":"CODE","name":"...","vehicle":"h2r"}
 //     {"type":"state","room":"CODE","name":"...","vehicle":"...",
 //      "x":0,"y":0,"z":0,"heading":0,"speed":0}   (~15-20x per second)
+//     {"type":"start","room":"CODE","id":1}  (room creator starts the race)
 //     {"type":"leave"}
 //   Server -> client:
 //     {"type":"joined","room":"CODE","players":[...]}            (on join)
 //     {"type":"players","players":[{name,vehicle,x,y,z,heading,speed}]}
 //                                                            (~20x per second)
+//     {"type":"start","by":"...","id":1}  (broadcast to the whole room,
+//                                          sender included, when any
+//                                          joined player sends "start")
 //     {"type":"left","name":"..."}      (when a player leaves / disconnects)
 //     {"type":"error","message":"..."}  (e.g. room full)
 //
@@ -144,6 +148,23 @@ function handleJoin(ws, msg) {
   send(ws, { type: 'joined', room: roomCode, players: snapshot(room) });
 }
 
+// v30: forward a race-start signal to the whole room. The game client
+// sends {"type":"start","id":N} when the room creator presses START
+// RACE; every player in the room (sender included) receives
+// {"type":"start","by":<name>,"id":N} and runs the same 5-4-3-2-1
+// countdown locally. Only a socket that has joined a room can start one.
+function handleStart(ws, msg) {
+  const roomCode = ws._roomCode;
+  const playerId = ws._playerId;
+  if (!roomCode || !playerId) return; // must join before starting a race
+  const room = rooms.get(roomCode);
+  if (!room) return;
+  const player = room.get(playerId);
+  if (!player) return;
+  console.log(`[start] ${player.name} started the race in room ${roomCode}`);
+  broadcastToRoom(room, { type: 'start', by: player.name, id: cleanNum(msg.id) });
+}
+
 function handleState(ws, msg) {
   const roomCode = ws._roomCode;
   const playerId = ws._playerId;
@@ -196,6 +217,7 @@ wss.on('connection', (ws) => {
     if (!msg || typeof msg.type !== 'string') return;
     if (msg.type === 'join') handleJoin(ws, msg);
     else if (msg.type === 'state') handleState(ws, msg);
+    else if (msg.type === 'start') handleStart(ws, msg);
     else if (msg.type === 'leave') removePlayer(ws);
     // Unknown message types are ignored.
   });
